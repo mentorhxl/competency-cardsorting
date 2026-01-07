@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>快速建模工具 - Q分类胜任力模型</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            max-width: 1400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+            height: calc(100vh - 200px);
+        }
+
+        .competency-list {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow-y: auto;
+        }
+
+        .competency-item {
+            background: #e3f2fd;
+            border: 1px solid #bbdefb;
+            border-radius: 5px;
+            padding: 10px;
+            margin-bottom: 10px;
+            cursor: grab;
+            transition: all 0.3s ease;
+            user-select: none;
+        }
+
+        .competency-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .competency-item.dragging {
+            opacity: 0.5;
+            transform: scale(0.95);
+        }
+
+        .competency-category {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .competency-name {
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .q-sort-area {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            flex: 1;
+            margin-bottom: 20px;
+        }
+
+        .grid-cell {
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            min-height: 150px;
+            padding: 10px;
+            background: #fafafa;
+            transition: all 0.3s ease;
+        }
+
+        .grid-cell.highlight {
+            border-color: #2196f3;
+            background: #e3f2fd;
+        }
+
+        .grid-cell-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #eee;
+            gap: 5px;
+        }
+
+        .grid-cell-title-input {
+            font-weight: bold;
+            font-size: 14px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            padding: 2px 5px;
+            width: 80px;
+            text-align: center;
+            background: transparent;
+        }
+
+        .grid-cell-title-input:focus {
+            outline: none;
+            border-color: #2196f3;
+            background: white;
+        }
+
+        .delete-cell-btn {
+            background: #f44336;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            width: 24px;
+            height: 24px;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .delete-cell-btn:hover {
+            background: #d32f2f;
+            transform: scale(1.1);
+        }
+
+        .weight-input {
+            width: 40px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            padding: 2px 5px;
+            text-align: center;
+        }
+
+        .dropped-item {
+            background: #4caf50;
+            color: white;
+            border-radius: 3px;
+            padding: 5px 8px;
+            margin-bottom: 5px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .dropped-item:hover {
+            opacity: 0.8;
+            transform: scale(1.05);
+        }
+
+        .dropped-item.dragging {
+            opacity: 0.5;
+            transform: scale(0.95);
+        }
+
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-top: 1px solid #eee;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: #2196f3;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #1976d2;
+        }
+
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #388e3c;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+        }
+
+        .modal-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+        }
+
+        .competency-detail {
+            line-height: 1.6;
+        }
+
+        .detail-section {
+            margin-bottom: 15px;
+        }
+
+        .detail-label {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .search-box {
+            margin-bottom: 15px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .category-filter {
+            margin-bottom: 15px;
+        }
+
+        .filter-select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>快速建模工具 - 卡片分类胜任力模型</h1>
+            <p>使用拖拽方式进行卡片分类，点击已分类卡片可删除，ctrl+鼠标点击卡片可以查看词条说明</p>
+        </div>
+
+        <div class="main-content">
+            <div class="competency-list">
+                <div class="search-box">
+                    <input type="text" class="search-input" placeholder="搜索胜任力词条..." id="searchInput">
+                </div>
+                <div class="category-filter">
+                    <select class="filter-select" id="categoryFilter">
+                        <option value="">所有分类</option>
+                    </select>
+                </div>
+                <div id="competencyItems"></div>
+            </div>
+
+            <div class="q-sort-area">
+                <div class="grid-container" id="gridContainer">
+                    <div class="grid-cell" data-index="1">
+                        <div class="grid-cell-header">
+                            <input type="text" class="grid-cell-title-input" value="E不确定" placeholder="格子名称">
+                            <input type="number" class="weight-input" value="1" min="1" max="10">
+                            <button class="delete-cell-btn" title="删除格子">×</button>
+                        </div>
+                        <div class="drop-zone"></div>
+                    </div>
+                    <div class="grid-cell" data-index="2">
+                        <div class="grid-cell-header">
+                            <input type="text" class="grid-cell-title-input" value="D帮助不大" placeholder="格子名称">
+                            <input type="number" class="weight-input" value="2" min="1" max="10">
+                            <button class="delete-cell-btn" title="删除格子">×</button>
+                        </div>
+                        <div class="drop-zone"></div>
+                    </div>
+                    <div class="grid-cell" data-index="3">
+                        <div class="grid-cell-header">
+                            <input type="text" class="grid-cell-title-input" value="C有了更好" placeholder="格子名称">
+                            <input type="number" class="weight-input" value="3" min="1" max="10">
+                            <button class="delete-cell-btn" title="删除格子">×</button>
+                        </div>
+                        <div class="drop-zone"></div>
+                    </div>
+                    <div class="grid-cell" data-index="4">
+                        <div class="grid-cell-header">
+                            <input type="text" class="grid-cell-title-input" value="B重要" placeholder="格子名称">
+                            <input type="number" class="weight-input" value="4" min="1" max="10">
+                            <button class="delete-cell-btn" title="删除格子">×</button>
+                        </div>
+                        <div class="drop-zone"></div>
+                    </div>
+                    <div class="grid-cell" data-index="5">
+                        <div class="grid-cell-header">
+                            <input type="text" class="grid-cell-title-input" value="A必要" placeholder="格子名称">
+                            <input type="number" class="weight-input" value="5" min="1" max="10">
+                            <button class="delete-cell-btn" title="删除格子">×</button>
+                        </div>
+                        <div class="drop-zone"></div>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button class="btn btn-primary" onclick="addGridCell()">添加格子</button>
+                    <button class="btn btn-success" onclick="exportToExcel()">导出Excel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="detailModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">胜任力详情</h3>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="competency-detail" id="modalContent"></div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+    <script>
+        let competencies = [];
+        let currentCompetency = null;
+        let assignedCompetencies = new Set(); // 跟踪已分配的胜任力
+        let competencyLocations = new Map(); // 跟踪每个词条所在的格子
+        let filteredCompetencies = []; // 当前显示的筛选后词条列表
+        
+        // 分类颜色映射
+        const categoryColors = {
+            '运营管理': '#4caf50',      // 绿色
+            '有效领导': '#2196f3',       // 蓝色
+            '人际技能': '#ff9800',       // 橙色
+            '个人效能': '#9c27b0'        // 紫色
+        };
+
+        async function loadCompetencyDictionary() {
+            try {
+                const response = await fetch('competency_dictionary.json');
+                const data = await response.json();
+                competencies = data.competencies;
+                assignedCompetencies.clear(); // 重置已分配集合
+                competencyLocations.clear(); // 重置位置记录
+                renderCompetencyList();
+                populateCategoryFilter();
+            } catch (error) {
+                console.error('加载胜任力词典失败:', error);
+                alert('加载胜任力词典失败，请确保competency_dictionary.json文件存在');
+            }
+        }
+
+        function renderCompetencyList(filteredList = null) {
+            const container = document.getElementById('competencyItems');
+            const itemsToRender = filteredList || competencies;
+            
+            // 更新当前显示的筛选后词条列表
+            filteredCompetencies = itemsToRender.filter(competency => !assignedCompetencies.has(competency.name));
+            
+            container.innerHTML = '';
+            
+            filteredCompetencies.forEach((competency, index) => {
+                const item = document.createElement('div');
+                item.className = 'competency-item';
+                item.draggable = true;
+                
+                // 获取分类颜色
+                const categoryColor = categoryColors[competency.category] || '#e3f2fd';
+                const borderColor = categoryColors[competency.category] ? 
+                    categoryColors[competency.category] + '80' : '#bbdefb';
+                
+                // 应用分类颜色
+                item.style.background = categoryColor + '20';
+                item.style.borderColor = borderColor;
+                
+                item.innerHTML = `
+                    <div class="competency-category">${competency.category}</div>
+                    <div class="competency-name">${competency.name}</div>
+                `;
+                
+                item.setAttribute('data-index', index);
+                item.setAttribute('data-name', competency.name);
+                item.setAttribute('data-category', competency.category);
+                
+                item.addEventListener('dragstart', handleDragStart);
+                item.addEventListener('dragend', handleDragEnd);
+                item.addEventListener('click', (e) => {
+                    if (e.ctrlKey) {
+                        showCompetencyDetail(competency);
+                    }
+                });
+                
+                container.appendChild(item);
+            });
+        }
+
+        function populateCategoryFilter() {
+            const filter = document.getElementById('categoryFilter');
+            const categories = [...new Set(competencies.map(c => c.category))];
+            
+            categories.forEach(category => {
+                const option = document.createElement('option');
+                option.value = category;
+                option.textContent = category;
+                filter.appendChild(option);
+            });
+        }
+
+        function handleDragStart(e) {
+            const index = parseInt(e.target.getAttribute('data-index'));
+            const competency = filteredCompetencies[index];
+            
+            if (competency) {
+                e.dataTransfer.setData('text/plain', competency.name);
+                e.dataTransfer.setData('from-list', 'true');
+                e.target.classList.add('dragging');
+                currentCompetency = competency;
+            }
+        }
+
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+        }
+
+        function setupDropZones() {
+            const dropZones = document.querySelectorAll('.grid-cell');
+            
+            dropZones.forEach(zone => {
+                zone.addEventListener('dragover', handleDragOver);
+                zone.addEventListener('dragenter', handleDragEnter);
+                zone.addEventListener('dragleave', handleDragLeave);
+                zone.addEventListener('drop', handleDrop);
+            });
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+        }
+
+        function handleDragEnter(e) {
+            e.preventDefault();
+            e.target.closest('.grid-cell').classList.add('highlight');
+        }
+
+        function handleDragLeave(e) {
+            e.target.closest('.grid-cell').classList.remove('highlight');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const gridCell = e.target.closest('.grid-cell');
+            gridCell.classList.remove('highlight');
+            
+            const isFromCell = e.dataTransfer.getData('from-cell') === 'true';
+            
+            if (isFromCell) {
+                // 从格子中拖拽过来的词条
+                const competencyName = e.dataTransfer.getData('text/plain');
+                const competency = competencies.find(c => c.name === competencyName);
+                
+                if (competency) {
+                    // 直接移动到新格子
+                    addCompetencyToCell(competency, gridCell);
+                }
+            } else {
+                // 从清单中拖拽过来的新词条
+                const competencyName = e.dataTransfer.getData('text/plain');
+                const competency = competencies.find(c => c.name === competencyName);
+                
+                if (competency) {
+                    // 检查是否已经分配过
+                    if (assignedCompetencies.has(competency.name)) {
+                        alert(`"${competency.name}" 已经被分配到其他格子中，请先删除后再重新分配`);
+                        return;
+                    }
+                    
+                    addCompetencyToCell(competency, gridCell);
+                    
+                    // 标记为已分配，并从清单中移除
+                    assignedCompetencies.add(competency.name);
+                    renderCompetencyList();
+                }
+            }
+        }
+
+        function addCompetencyToCell(competency, gridCell) {
+            const dropZone = gridCell.querySelector('.drop-zone');
+            const gridIndex = gridCell.getAttribute('data-index');
+            
+            // 如果词条已经在其他格子中，先移除原位置的词条
+            if (competencyLocations.has(competency.name)) {
+                const previousGridIndex = competencyLocations.get(competency.name);
+                if (previousGridIndex !== gridIndex) {
+                    const previousGridCell = document.querySelector(`.grid-cell[data-index="${previousGridIndex}"]`);
+                    if (previousGridCell) {
+                        const previousDropZone = previousGridCell.querySelector('.drop-zone');
+                        const existingItem = Array.from(previousDropZone.children).find(item => 
+                            item.getAttribute('data-name') === competency.name
+                        );
+                        if (existingItem) {
+                            existingItem.remove();
+                        }
+                    }
+                }
+            }
+            
+            // 移除当前格子中可能存在的同名词条
+            const existingItem = Array.from(dropZone.children).find(item => 
+                item.getAttribute('data-name') === competency.name
+            );
+            
+            if (existingItem) {
+                existingItem.remove();
+            }
+            
+            const item = document.createElement('div');
+            item.className = 'dropped-item';
+            item.textContent = competency.name;
+            
+            // 获取分类颜色
+            const categoryColor = categoryColors[competency.category] || '#4caf50';
+            
+            // 应用分类颜色
+            item.style.background = categoryColor;
+            
+            item.setAttribute('data-name', competency.name);
+            item.setAttribute('data-category', competency.category);
+            item.draggable = true;
+            
+            item.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', competency.name);
+                e.dataTransfer.setData('from-cell', 'true');
+                item.classList.add('dragging');
+            });
+            
+            item.addEventListener('dragend', (e) => {
+                item.classList.remove('dragging');
+            });
+            
+            item.addEventListener('click', (e) => {
+                if (e.ctrlKey) {
+                    showCompetencyDetail(competency);
+                } else {
+                    // 删除词条时，从已分配集合中移除，并重新显示在清单中
+                    assignedCompetencies.delete(competency.name);
+                    competencyLocations.delete(competency.name);
+                    item.remove();
+                    renderCompetencyList();
+                }
+            });
+            
+            dropZone.appendChild(item);
+            
+            // 更新词条位置记录
+            competencyLocations.set(competency.name, gridIndex);
+        }
+
+        function showCompetencyDetail(competency) {
+            const modal = document.getElementById('detailModal');
+            const title = document.getElementById('modalTitle');
+            const content = document.getElementById('modalContent');
+            
+            title.textContent = competency.name;
+            
+            // 将正面行为和负面行为中的换行符转换为HTML的<br>标签
+            const formattedPositiveBehaviors = competency.positive_behaviors ? competency.positive_behaviors.replace(/\n/g, '<br>') : '';
+            const formattedNegativeBehaviors = competency.negative_behaviors ? competency.negative_behaviors.replace(/\n/g, '<br>') : '';
+            
+            content.innerHTML = `
+                <div class="detail-section">
+                    <div class="detail-label">分类:</div>
+                    <div>${competency.category}</div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">定义:</div>
+                    <div>${competency.definition}</div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">正面行为:</div>
+                    <div>${formattedPositiveBehaviors}</div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-label">负面行为:</div>
+                    <div>${formattedNegativeBehaviors}</div>
+                </div>
+            `;
+            
+            modal.style.display = 'block';
+        }
+
+        function closeModal() {
+            document.getElementById('detailModal').style.display = 'none';
+        }
+
+        function deleteGridCell(cell) {
+            const dropZone = cell.querySelector('.drop-zone');
+            const items = dropZone.querySelectorAll('.dropped-item');
+            
+            // 如果格子中有词条，先确认删除
+            if (items.length > 0) {
+                const confirmDelete = confirm('这个格子中有词条，删除后词条将回到左侧清单。确定要删除这个格子吗？');
+                if (!confirmDelete) {
+                    return;
+                }
+                
+                // 将格子中的词条放回清单
+                items.forEach(item => {
+                    const competencyName = item.getAttribute('data-name');
+                    assignedCompetencies.delete(competencyName);
+                    competencyLocations.delete(competencyName);
+                });
+            }
+            
+            // 删除格子
+            cell.remove();
+            
+            // 重新渲染清单
+            renderCompetencyList();
+        }
+
+        function addGridCell() {
+            const gridContainer = document.getElementById('gridContainer');
+            const cellCount = gridContainer.children.length;
+            
+            const newCell = document.createElement('div');
+            newCell.className = 'grid-cell';
+            newCell.setAttribute('data-index', cellCount + 1);
+            newCell.innerHTML = `
+                <div class="grid-cell-header">
+                    <input type="text" class="grid-cell-title-input" value="${cellCount + 1}" placeholder="格子名称">
+                    <input type="number" class="weight-input" value="${cellCount + 1}" min="1" max="10">
+                    <button class="delete-cell-btn" title="删除格子">×</button>
+                </div>
+                <div class="drop-zone"></div>
+            `;
+            
+            // 添加删除按钮事件
+            const deleteBtn = newCell.querySelector('.delete-cell-btn');
+            deleteBtn.addEventListener('click', function() {
+                deleteGridCell(newCell);
+            });
+            
+            newCell.addEventListener('dragover', handleDragOver);
+            newCell.addEventListener('dragenter', handleDragEnter);
+            newCell.addEventListener('dragleave', handleDragLeave);
+            newCell.addEventListener('drop', handleDrop);
+            
+            gridContainer.appendChild(newCell);
+        }
+
+        function exportToExcel() {
+            const gridCells = document.querySelectorAll('.grid-cell');
+            const data = [];
+            
+            gridCells.forEach((cell, index) => {
+                const weight = cell.querySelector('.weight-input').value;
+                const cellName = cell.querySelector('.grid-cell-title-input').value || `格子 ${index + 1}`;
+                const dropZone = cell.querySelector('.drop-zone');
+                const items = dropZone.querySelectorAll('.dropped-item');
+                
+                items.forEach(item => {
+                    const competencyName = item.getAttribute('data-name');
+                    const competency = competencies.find(c => c.name === competencyName);
+                    
+                    if (competency) {
+                        data.push({
+                            '分类': item.getAttribute('data-category'),
+                            '胜任力名称': competencyName,
+                            '定义': competency.definition || '',
+                            '正面行为': competency.positive_behaviors || '',
+                            '负面行为': competency.negative_behaviors || '',
+                            '所在格子': cellName,
+                            '权重': weight
+                        });
+                    }
+                });
+            });
+            
+            if (data.length === 0) {
+                alert('请先拖拽一些胜任力词条到格子中');
+                return;
+            }
+            
+            const worksheet = XLSX.utils.json_to_sheet(data);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, '胜任力模型');
+            
+            XLSX.writeFile(workbook, '胜任力模型.xlsx');
+        }
+
+        function setupSearch() {
+            const searchInput = document.getElementById('searchInput');
+            const categoryFilter = document.getElementById('categoryFilter');
+            
+            searchInput.addEventListener('input', filterCompetencies);
+            categoryFilter.addEventListener('change', filterCompetencies);
+        }
+
+        function filterCompetencies() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const selectedCategory = document.getElementById('categoryFilter').value;
+            
+            const filtered = competencies.filter(competency => {
+                const matchesSearch = competency.name.toLowerCase().includes(searchTerm) ||
+                                    competency.definition.toLowerCase().includes(searchTerm) ||
+                                    competency.key_behaviors.toLowerCase().includes(searchTerm);
+                const matchesCategory = !selectedCategory || competency.category === selectedCategory;
+                
+                return matchesSearch && matchesCategory;
+            });
+            
+            renderCompetencyList(filtered);
+        }
+
+        function initializeDeleteButtons() {
+            const deleteButtons = document.querySelectorAll('.delete-cell-btn');
+            deleteButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    const cell = this.closest('.grid-cell');
+                    deleteGridCell(cell);
+                });
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadCompetencyDictionary();
+            setupDropZones();
+            setupSearch();
+            initializeDeleteButtons();
+            
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    closeModal();
+                }
+            });
+            
+            document.getElementById('detailModal').addEventListener('click', function(e) {
+                if (e.target === this) {
+                    closeModal();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
